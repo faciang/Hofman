@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>霍夫曼計算法｜勞動能力減損計算器</title>
+<style>
+  :root{
+    --paper:#F5F4EF;
+    --card:#FFFFFF;
+    --ink:#22211C;
+    --ink-soft:#5C5A50;
+    --seal:#A93B30;      /* 朱肉紅 */
+    --seal-soft:#E8D3CF;
+    --line:#D9D6CB;
+    --focus:#2F5D8A;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html{font-size:16px;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+    line-height:1.7;
+    padding:1.25rem;
+  }
+  .wrap{max-width:1040px;margin:0 auto;}
+
+  header{margin:1rem 0 1.75rem;}
+  .eyebrow{
+    font-size:.78rem;letter-spacing:.35em;color:var(--seal);
+    font-weight:600;margin-bottom:.35rem;
+  }
+  h1{
+    font-family:"Noto Serif TC","PMingLiU","MingLiU",serif;
+    font-size:1.7rem;font-weight:700;letter-spacing:.06em;
+  }
+  header p{color:var(--ink-soft);font-size:.9rem;margin-top:.4rem;max-width:46em;}
+
+  .grid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:1.5rem;align-items:start;}
+  @media(max-width:860px){.grid{grid-template-columns:1fr;}}
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:1.4rem 1.5rem;
+  }
+  .card h2{
+    font-family:"Noto Serif TC","PMingLiU",serif;
+    font-size:1.05rem;letter-spacing:.12em;
+    border-bottom:1px solid var(--line);
+    padding-bottom:.55rem;margin-bottom:1rem;
+  }
+  fieldset{border:0;margin-bottom:1.35rem;}
+  legend{
+    font-size:.82rem;font-weight:700;color:var(--seal);
+    letter-spacing:.18em;margin-bottom:.6rem;
+  }
+  .field{margin-bottom:.85rem;}
+  label{display:block;font-size:.86rem;font-weight:600;margin-bottom:.25rem;}
+  label small{font-weight:400;color:var(--ink-soft);}
+  input[type=date],input[type=number]{
+    width:100%;padding:.5rem .6rem;font-size:1rem;
+    border:1px solid var(--line);border-radius:4px;
+    background:#FDFDFB;color:var(--ink);font-family:inherit;
+  }
+  input:focus{outline:2px solid var(--focus);outline-offset:1px;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;}
+  .roc{font-size:.78rem;color:var(--ink-soft);margin-top:.15rem;min-height:1.1em;}
+
+  .modes{display:flex;gap:0;border:1px solid var(--line);border-radius:4px;overflow:hidden;margin-bottom:.85rem;}
+  .modes button{
+    flex:1;padding:.45rem .3rem;font-size:.85rem;font-family:inherit;
+    background:#FDFDFB;border:0;cursor:pointer;color:var(--ink-soft);
+  }
+  .modes button[aria-pressed="true"]{background:var(--seal);color:#fff;font-weight:700;}
+  .modes button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;}
+
+  .calc-btn{
+    width:100%;padding:.75rem;font-size:1.02rem;font-weight:700;letter-spacing:.25em;
+    font-family:inherit;background:var(--ink);color:#fff;border:0;border-radius:4px;cursor:pointer;
+  }
+  .calc-btn:hover{background:#000;}
+  .calc-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}
+  .err{color:var(--seal);font-size:.85rem;margin-top:.6rem;min-height:1.2em;}
+
+  /* 結果摘要 */
+  .summary{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.75rem;margin-bottom:1.25rem;}
+  @media(max-width:560px){.summary{grid-template-columns:1fr;}}
+  .stat{border:1px solid var(--line);border-radius:6px;padding:.7rem .85rem;background:#FCFBF8;}
+  .stat .k{font-size:.76rem;color:var(--ink-soft);letter-spacing:.1em;}
+  .stat .v{font-family:"Noto Serif TC","PMingLiU",serif;font-size:1.25rem;font-weight:700;margin-top:.15rem;}
+  .stat.total{border-color:var(--seal);background:#FBF4F2;}
+  .stat.total .v{color:var(--seal);}
+
+  /* 書狀式輸出：仿狀紙紅框 */
+  .brief{
+    position:relative;
+    border:2px solid var(--seal);
+    border-radius:2px;
+    padding:1.35rem 1.4rem;
+    background:#FFFEFA;
+    box-shadow:inset 0 0 0 4px #FFFEFA, inset 0 0 0 5px var(--seal-soft);
+  }
+  .brief-head{
+    display:flex;justify-content:space-between;align-items:baseline;
+    margin-bottom:.9rem;gap:1rem;flex-wrap:wrap;
+  }
+  .brief-head span{
+    font-family:"Noto Serif TC","PMingLiU",serif;
+    letter-spacing:.3em;font-size:.9rem;color:var(--seal);font-weight:700;
+  }
+  .copy-btn{
+    font-family:inherit;font-size:.8rem;padding:.35rem .8rem;cursor:pointer;
+    border:1px solid var(--seal);color:var(--seal);background:transparent;border-radius:3px;
+  }
+  .copy-btn:hover{background:var(--seal);color:#fff;}
+  .copy-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}
+  #briefText{
+    font-family:"Noto Serif TC","PMingLiU","MingLiU",serif;
+    font-size:.98rem;line-height:2;white-space:pre-wrap;
+    text-align:justify;
+  }
+  .detail{margin-top:1rem;font-size:.8rem;color:var(--ink-soft);}
+  .detail summary{cursor:pointer;color:var(--seal);}
+  .detail table{border-collapse:collapse;margin-top:.5rem;width:100%;}
+  .detail td{border:1px solid var(--line);padding:.3rem .5rem;font-variant-numeric:tabular-nums;}
+  .placeholder{color:var(--ink-soft);font-size:.9rem;padding:2.5rem 0;text-align:center;}
+  footer{margin-top:1.5rem;font-size:.78rem;color:var(--ink-soft);max-width:60em;}
+  @media (prefers-reduced-motion:no-preference){
+    .brief{transition:opacity .3s;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">民事損害賠償．書狀計算輔助</div>
+    <h1>霍夫曼計算法　勞動能力減損計算器</h1>
+    <p>依年別單利百分之五、第一年不扣除中間利息之霍夫曼式計算法，計算不能工作之薪資損失與勞動能力減損之一次請求金額，並產生可貼入書狀之計算式。</p>
+  </header>
+
+  <div class="grid">
+    <!-- 輸入 -->
+    <section class="card" aria-label="輸入資料">
+      <h2>輸入資料</h2>
+
+      <fieldset>
+        <legend>基本資料</legend>
+        <div class="field">
+          <label for="birth">出生日期</label>
+          <input type="date" id="birth">
+          <div class="roc" id="birthRoc"></div>
+        </div>
+        <div class="field">
+          <label for="accident">事故發生日</label>
+          <input type="date" id="accident">
+          <div class="roc" id="accidentRoc"></div>
+        </div>
+        <div class="field">
+          <label for="discharge">出院日 <small>（選填，僅用於敘述）</small></label>
+          <input type="date" id="discharge">
+          <div class="roc" id="dischargeRoc"></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>不能工作期間（休養期間）</legend>
+        <div class="modes" role="group" aria-label="休養期間輸入方式">
+          <button type="button" id="modeDate" aria-pressed="true">輸入起迄日期</button>
+          <button type="button" id="modeMonth" aria-pressed="false">直接輸入月數</button>
+        </div>
+        <div id="dateMode">
+          <div class="row2">
+            <div class="field">
+              <label for="restStart">休養起日</label>
+              <input type="date" id="restStart">
+              <div class="roc" id="restStartRoc"></div>
+            </div>
+            <div class="field">
+              <label for="restEnd">休養迄日</label>
+              <input type="date" id="restEnd">
+              <div class="roc" id="restEndRoc"></div>
+            </div>
+          </div>
+        </div>
+        <div id="monthMode" hidden>
+          <div class="field">
+            <label for="restMonths">休養月數 <small>（自事故發生日起算）</small></label>
+            <input type="number" id="restMonths" min="0" step="0.5" placeholder="例：6">
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>薪資與減損</legend>
+        <div class="field">
+          <label for="salary">原本月薪（新臺幣／元）</label>
+          <input type="number" id="salary" min="0" step="1" placeholder="例：40000">
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="lossRate">勞動能力減損比例（％）</label>
+            <input type="number" id="lossRate" min="0" max="100" step="0.01" placeholder="例：12.5">
+          </div>
+          <div class="field">
+            <label for="retireAge">退休年齡 <small>（預設 65）</small></label>
+            <input type="number" id="retireAge" min="1" max="100" step="1" value="65">
+          </div>
+        </div>
+      </fieldset>
+
+      <button type="button" class="calc-btn" id="calcBtn">計　算</button>
+      <div class="err" id="errMsg" role="alert"></div>
+    </section>
+
+    <!-- 結果 -->
+    <section class="card" aria-label="計算結果">
+      <h2>計算結果</h2>
+      <div id="resultArea">
+        <div class="placeholder">輸入左側資料後按「計算」，此處將顯示金額與書狀計算式。</div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    說明：勞動能力減損期間自休養迄日之翌日起算至滿退休年齡之日止；霍夫曼係數依公式 Σ 1/(1＋0.05×(n−1)) 逐年累加，未滿一年部分按剩餘日數／365 於前後年係數間比例內插，與司法院係數表計算結果一致。不能工作期間之損失已屆清償期，不扣除中間利息。本工具僅供計算輔助，實際請求金額仍應依個案事證與法院見解調整。
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var mode = "date";
+
+  /* ---------- 日期工具 ---------- */
+  function parseD(v){
+    if(!v) return null;
+    var p = v.split("-");
+    return new Date(+p[0], +p[1]-1, +p[2]);
+  }
+  function rocStr(d){
+    if(!d) return "";
+    return "民國" + (d.getFullYear()-1911) + "年" + (d.getMonth()+1) + "月" + d.getDate() + "日";
+  }
+  function addDays(d,n){ var r=new Date(d); r.setDate(r.getDate()+n); return r; }
+  function dayDiff(a,b){ /* b - a 之日數 */
+    return Math.round((b - a)/86400000);
+  }
+  /* 下一期起日：起日加一月之相當日；無相當日者，期間末日為該月末日，
+     次期自翌日（次月1日）起算（民法第121條第2項） */
+  function nextMonthStart(d){
+    var r = new Date(d), day = r.getDate();
+    r.setMonth(r.getMonth()+1);
+    if(r.getDate() !== day) r.setDate(1);
+    return r;
+  }
+  /* 自起日起算 m 月（可含0.5月）之期間末日 */
+  function periodEndByMonths(start,m){
+    var whole = Math.floor(m), frac = m - whole;
+    var cur = new Date(start);
+    for(var i=0;i<whole;i++) cur = nextMonthStart(cur);
+    var end = addDays(cur,-1);              /* 滿整月之末日 */
+    if(frac > 0) end = addDays(end, Math.round(frac*30));
+    return end;
+  }
+  /* 期間（含首尾）折算為 X月Y日；不足一月按日計 */
+  function periodMD(start,end){
+    var months = 0, cur = new Date(start);
+    var total = dayDiff(start,end) + 1;
+    while(true){
+      var next = nextMonthStart(cur);
+      if(dayDiff(start,next) <= total){ months++; cur = next; } else break;
+      if(months > 2000) break;
+    }
+    var days = total - dayDiff(start,cur);
+    return {months:months, days:days};
+  }
+  /* 期間（起日起算至迄日止，不含迄日）折算為 X年又Y日 */
+  function periodYD(start,end){
+    var years = 0, cur = new Date(start);
+    while(true){
+      var next = new Date(cur);
+      next.setFullYear(next.getFullYear()+1);
+      if(next <= end){ years++; cur = next; } else break;
+      if(years > 200) break;
+    }
+    return {years:years, days:dayDiff(cur,end)};
+  }
+
+  /* ---------- 霍夫曼係數 ---------- */
+  function hoffCoef(fullYears){
+    var s = 0;
+    for(var n=1; n<=fullYears; n++) s += 1/(1+0.05*(n-1));
+    return s;
+  }
+  function hoffInterp(years, days){
+    var a = hoffCoef(years), b = hoffCoef(years+1);
+    var c = a + (b-a)*(days/365);
+    return {coef:c, low:a, high:b};
+  }
+
+  /* ---------- 格式 ---------- */
+  function money(n){ return Math.round(n).toLocaleString("zh-TW"); }
+  function num(n,d){ return n.toFixed(d); }
+
+  /* ---------- 民國即時顯示 ---------- */
+  [["birth","birthRoc"],["accident","accidentRoc"],["discharge","dischargeRoc"],
+   ["restStart","restStartRoc"],["restEnd","restEndRoc"]].forEach(function(p){
+    $(p[0]).addEventListener("change",function(){
+      $(p[1]).textContent = rocStr(parseD(this.value));
+    });
+  });
+
+  /* ---------- 模式切換 ---------- */
+  function setMode(m){
+    mode = m;
+    $("modeDate").setAttribute("aria-pressed", m==="date");
+    $("modeMonth").setAttribute("aria-pressed", m==="month");
+    $("dateMode").hidden = (m!=="date");
+    $("monthMode").hidden = (m!=="month");
+  }
+  $("modeDate").addEventListener("click",function(){ setMode("date"); });
+  $("modeMonth").addEventListener("click",function(){ setMode("month"); });
+
+  /* 事故日自動帶入休養起日 */
+  $("accident").addEventListener("change",function(){
+    if(!$("restStart").value){
+      $("restStart").value = this.value;
+      $("restStartRoc").textContent = rocStr(parseD(this.value));
+    }
+  });
+
+  /* ---------- 主計算 ---------- */
+  $("calcBtn").addEventListener("click",function(){
+    var err = $("errMsg"); err.textContent = "";
+    var birth = parseD($("birth").value);
+    var accident = parseD($("accident").value);
+    var discharge = parseD($("discharge").value);
+    var salary = parseFloat($("salary").value);
+    var rate = parseFloat($("lossRate").value);
+    var retireAge = parseInt($("retireAge").value,10);
+
+    if(!birth || !accident || !(salary>0) || isNaN(rate) || !(retireAge>0)){
+      err.textContent = "請完整填寫出生日期、事故發生日、月薪、減損比例與退休年齡。";
+      return;
+    }
+
+    var restStart, restEnd, restLabel;
+    if(mode==="date"){
+      restStart = parseD($("restStart").value);
+      restEnd = parseD($("restEnd").value);
+      if(!restStart || !restEnd){ err.textContent="請填寫休養起迄日期，或改用「直接輸入月數」。"; return; }
+      if(restEnd < restStart){ err.textContent="休養迄日不得早於休養起日。"; return; }
+    }else{
+      var m = parseFloat($("restMonths").value);
+      if(!(m>=0)){ err.textContent="請輸入休養月數。"; return; }
+      restStart = new Date(accident);
+      restEnd = periodEndByMonths(accident,m);
+      if(restEnd < restStart) restEnd = new Date(restStart);
+    }
+
+    /* 一、不能工作損失 */
+    var pmd = periodMD(restStart,restEnd);
+    var lossWork = salary*pmd.months + salary*pmd.days/30;
+    var lossWorkR = Math.round(lossWork);
+
+    /* 二、勞動能力減損 */
+    var lossStart = addDays(restEnd,1);                    /* 休養期滿翌日 */
+    var retireDate = new Date(birth);
+    retireDate.setFullYear(retireDate.getFullYear()+retireAge);  /* 滿N歲之日 */
+    if(retireDate <= lossStart){
+      err.textContent = "休養結束時已逾退休年齡，勞動能力減損期間為零，請確認輸入。";
+    }
+    var pyd = (retireDate > lossStart) ? periodYD(lossStart,retireDate) : {years:0,days:0};
+    var h = hoffInterp(pyd.years,pyd.days);
+    var annual = salary*12*(rate/100);
+    var lossAbility = annual*h.coef;
+    var lossAbilityR = Math.round(lossAbility);
+    var total = lossWorkR + lossAbilityR;
+
+    /* 書狀文字 */
+    var dcTxt = discharge ? "（其中於" + rocStr(discharge) + "出院）" : "";
+    var mdTxt = (pmd.months>0 ? pmd.months+"月" : "") + (pmd.days>0 ? (pmd.months>0?"又":"")+pmd.days+"日" : (pmd.months===0?"0日":""));
+    var mdFormula = "月薪" + money(salary) + "元" +
+      (pmd.months>0 ? "×" + pmd.months + "月" : "") +
+      (pmd.months>0 && pmd.days>0 ? "＋" + money(salary) + "元" : "") +
+      (pmd.days>0 ? "×" + pmd.days + "日÷30日" : "");
+    var ydTxt = pyd.years + "年" + (pyd.days>0 ? "又" + pyd.days + "日" : "");
+    var rateTxt = (rate%1===0) ? rate+"%" : rate+"%";
+
+    var t1 = "一、不能工作之損失：新臺幣" + money(lossWorkR) + "元\n" +
+      "原告因本件事故受傷，自" + rocStr(restStart) + "起至" + rocStr(restEnd) + "止" + dcTxt +
+      "，共" + mdTxt + "無法工作，以原告受傷前之月薪新臺幣（下同）" + money(salary) +
+      "元計算，原告得請求不能工作之損失為" + money(lossWorkR) + "元（計算式：" + mdFormula +
+      "≒" + money(lossWorkR) + "元，元以下四捨五入）。";
+
+    var t2 = "二、勞動能力減損之損害：" + money(lossAbilityR) + "元\n" +
+      "原告出生於" + rocStr(birth) + "，自休養期滿翌日即" + rocStr(lossStart) +
+      "起算至滿" + retireAge + "歲之" + rocStr(retireDate) + "止，尚有" + ydTxt +
+      "之勞動年數。原告因本件事故受有勞動能力減損" + rateTxt +
+      "，以月薪" + money(salary) + "元計算，每年損失為" + money(annual) +
+      "元（計算式：" + money(salary) + "元×12月×" + rateTxt + "＝" + money(annual) +
+      "元），依霍夫曼式計算法扣除中間利息（首期給付不扣除中間利息，年別單利5%）計算，其係數為" +
+      num(h.coef,8) + "，原告得一次請求之金額為" + money(lossAbilityR) +
+      "元（計算式：" + money(annual) + "元×" + num(h.coef,8) + "≒" + money(lossAbilityR) +
+      "元，元以下四捨五入）。";
+
+    var t3 = "三、以上合計：" + money(lossWorkR) + "元＋" + money(lossAbilityR) +
+      "元＝" + money(total) + "元。";
+
+    var briefAll = t1 + "\n\n" + t2 + "\n\n" + t3;
+
+    /* 輸出畫面 */
+    var html =
+      '<div class="summary">' +
+        '<div class="stat"><div class="k">不能工作損失</div><div class="v">' + money(lossWorkR) + ' 元</div></div>' +
+        '<div class="stat"><div class="k">勞動能力減損</div><div class="v">' + money(lossAbilityR) + ' 元</div></div>' +
+        '<div class="stat total"><div class="k">合計請求</div><div class="v">' + money(total) + ' 元</div></div>' +
+      '</div>' +
+      '<div class="brief">' +
+        '<div class="brief-head"><span>書狀計算式</span>' +
+        '<button type="button" class="copy-btn" id="copyBtn">複製全文</button></div>' +
+        '<div id="briefText"></div>' +
+      '</div>' +
+      '<details class="detail"><summary>霍夫曼係數計算明細</summary>' +
+        '<table>' +
+        '<tr><td>勞動年數</td><td>' + ydTxt + '（' + pyd.years + '年＋' + pyd.days + '日）</td></tr>' +
+        '<tr><td>滿' + pyd.years + '年係數</td><td>' + num(h.low,8) + '</td></tr>' +
+        '<tr><td>滿' + (pyd.years+1) + '年係數</td><td>' + num(h.high,8) + '</td></tr>' +
+        '<tr><td>內插</td><td>' + num(h.low,8) + '＋（' + num(h.high,8) + '－' + num(h.low,8) + '）×' + pyd.days + '/365＝' + num(h.coef,8) + '</td></tr>' +
+        '<tr><td>年損失額</td><td>' + money(salary) + '×12×' + rateTxt + '＝' + money(annual) + ' 元</td></tr>' +
+        '</table></details>';
+
+    $("resultArea").innerHTML = html;
+    $("briefText").textContent = briefAll;
+    $("copyBtn").addEventListener("click",function(){
+      var btn = this;
+      function done(ok){ btn.textContent = ok ? "已複製" : "複製失敗"; setTimeout(function(){btn.textContent="複製全文";},1500); }
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(briefAll).then(function(){done(true);},function(){done(false);});
+      }else{
+        var ta=document.createElement("textarea"); ta.value=briefAll; document.body.appendChild(ta);
+        ta.select(); try{ document.execCommand("copy"); done(true);}catch(e){done(false);} document.body.removeChild(ta);
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>
